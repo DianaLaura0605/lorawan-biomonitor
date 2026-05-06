@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>MedSense — Industrial Biomonitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --black:#080c0e; --panel:#0d1215; --card:#111820; --edge:#1e2d35; --edge2:#253642;
+  --text:#cfe4ef; --muted:#5a7a8a; --dim:#2a4050;
+  --cyan:#00d4ff; --cyan2:#00a8cc; --green:#00e676; --amber:#ffab40; --red:#ff4444;
+  --mono:'Space Mono',monospace; --sans:'Syne',sans-serif;
+}
+html,body { min-height:100vh; background:var(--black); color:var(--text); font-family:var(--sans); overflow:hidden; }
+body::before {
+  content:''; position:fixed; inset:0;
+  background-image:linear-gradient(to bottom,transparent 50%,rgba(0,0,0,.18) 50%);
+  background-size:100% 3px; pointer-events:none; z-index:999; opacity:.3;
+}
+
+/* ── Header ── */
+header {
+  display:flex; align-items:center; height:56px;
+  border-bottom:1px solid var(--edge); background:var(--panel); position:relative;
+}
+header::after {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,var(--cyan) 0%,var(--cyan2) 40%,transparent 100%);
+}
+.hbrand {
+  display:flex; align-items:center; gap:12px; padding:0 24px;
+  border-right:1px solid var(--edge); height:100%; min-width:210px;
+}
+.hbrand svg { color:var(--cyan); }
+.hbrand-name { font-weight:800; font-size:15px; letter-spacing:.08em; color:#fff; line-height:1; }
+.hbrand-sub  { font-family:var(--mono); font-size:9px; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; }
+.hstatus { display:flex; align-items:center; gap:8px; padding:0 20px; border-right:1px solid var(--edge); height:100%; }
+.hdot { width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); animation:pdot 2s ease-in-out infinite; }
+@keyframes pdot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.8)} }
+.hstatus-txt { font-family:var(--mono); font-size:10px; color:var(--green); letter-spacing:.08em; text-transform:uppercase; }
+.hmeta { display:flex; align-items:center; gap:28px; padding:0 24px; flex:1; }
+.hmeta-item { display:flex; flex-direction:column; gap:1px; }
+.hmeta-lbl { font-family:var(--mono); font-size:9px; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; }
+.hmeta-val { font-family:var(--mono); font-size:12px; color:var(--text); }
+.hactions { display:flex; align-items:center; height:100%; border-left:1px solid var(--edge); }
+.hbtn {
+  display:flex; align-items:center; gap:7px; height:100%; padding:0 18px;
+  background:transparent; border:none; border-right:1px solid var(--edge);
+  color:var(--muted); font-family:var(--mono); font-size:10px; letter-spacing:.1em;
+  text-transform:uppercase; cursor:pointer; transition:color .2s,background .2s;
+}
+.hbtn:hover { color:var(--cyan); background:rgba(0,212,255,.04); }
+
+/* ── Layout ── */
+.layout {
+  display:grid;
+  grid-template-columns:200px 1fr 268px;
+  height:calc(100vh - 56px);
+  overflow:hidden;
+}
+
+/* ── Sidebar ── */
+.sidebar { background:var(--panel); border-right:1px solid var(--edge); display:flex; flex-direction:column; overflow-y:auto; }
+.sb-section { padding:16px 18px 14px; border-bottom:1px solid var(--edge); }
+.sb-lbl { font-family:var(--mono); font-size:9px; color:var(--muted); letter-spacing:.14em; text-transform:uppercase; margin-bottom:14px; }
+
+.vital { display:flex; flex-direction:column; gap:2px; margin-bottom:16px; padding-left:10px; position:relative; }
+.vital::before { content:''; position:absolute; left:0; top:3px; bottom:3px; width:2px; border-radius:2px; background:var(--cyan); transition:background .4s; }
+.vital.alert::before { background:var(--red); animation:bbar .7s ease-in-out infinite; }
+.vital.warn::before  { background:var(--amber); }
+@keyframes bbar { 0%,100%{opacity:1} 50%{opacity:.2} }
+.vital-name  { font-family:var(--mono); font-size:9px; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; }
+.vital-val   { font-family:var(--mono); font-size:28px; font-weight:700; color:#fff; line-height:1; transition:color .3s; }
+.vital.alert .vital-val { color:var(--red); }
+.vital.warn  .vital-val { color:var(--amber); }
+.vital-unit  { font-family:var(--mono); font-size:10px; color:var(--muted); }
+.vital-bar   { height:2px; background:var(--edge2); border-radius:2px; margin-top:5px; overflow:hidden; }
+.vital-fill  { height:100%; border-radius:2px; background:var(--cyan); transition:width .5s ease,background .4s; }
+.vital.alert .vital-fill { background:var(--red); }
+.vital.warn  .vital-fill { background:var(--amber); }
+
+.rssi-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:2px; }
+.signal-bars { display:flex; align-items:flex-end; gap:3px; height:20px; }
+.sbar { width:5px; background:var(--dim); border-radius:1px; transition:background .4s; }
+.sbar.on { background:var(--cyan); }
+.sbar:nth-child(1){height:5px} .sbar:nth-child(2){height:9px} .sbar:nth-child(3){height:14px} .sbar:nth-child(4){height:20px}
+
+.flags { display:flex; flex-direction:column; gap:5px; }
+.flag { display:flex; align-items:center; gap:7px; padding:6px 9px; border-radius:4px; border:1px solid transparent; font-family:var(--mono); font-size:10px; transition:all .3s; }
+.flag.ok    { border-color:var(--edge); color:var(--muted); }
+.flag.alert { border-color:rgba(255,68,68,.4); background:rgba(255,68,68,.07); color:var(--red); }
+.flag.warn  { border-color:rgba(255,171,64,.4); background:rgba(255,171,64,.07); color:var(--amber); }
+.fdot { width:5px; height:5px; border-radius:50%; flex-shrink:0; }
+.flag.ok .fdot    { background:var(--dim); }
+.flag.alert .fdot { background:var(--red);   box-shadow:0 0 4px var(--red); }
+.flag.warn .fdot  { background:var(--amber); box-shadow:0 0 4px var(--amber); }
+
+/* ── Main ── */
+.main { display:flex; flex-direction:column; overflow:hidden; background:var(--black); }
+.ticker { display:flex; align-items:center; height:34px; border-bottom:1px solid var(--edge); background:var(--panel); flex-shrink:0; }
+.ticker-lbl { font-family:var(--mono); font-size:9px; color:var(--muted); letter-spacing:.14em; text-transform:uppercase; padding:0 14px; border-right:1px solid var(--edge); height:100%; display:flex; align-items:center; white-space:nowrap; }
+.ticker-scroll { flex:1; overflow:hidden; }
+.ticker-inner { display:flex; gap:36px; white-space:nowrap; animation:tmove 18s linear infinite; font-family:var(--mono); font-size:10px; color:var(--muted); padding:0 16px; }
+@keyframes tmove { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+.tki { display:flex; gap:6px; }
+.tkk { color:var(--dim); }
+.tkv { color:var(--text); }
+
+.charts-grid {
+  flex:1; display:grid;
+  grid-template-columns:1fr 1fr;
+  grid-template-rows:1fr 1fr;
+  gap:1px; background:var(--edge); overflow:hidden;
+}
+.cpanel {
+  background:var(--black); padding:14px 18px;
+  display:flex; flex-direction:column; position:relative; overflow:hidden;
+}
+.cpanel::before {
+  content:''; position:absolute; inset:0;
+  background-image:linear-gradient(var(--edge) 1px,transparent 1px),linear-gradient(90deg,var(--edge) 1px,transparent 1px);
+  background-size:40px 40px; opacity:.2; pointer-events:none;
+}
+.cpanel.ecg { grid-column:1/3; }
+.chdr { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; position:relative; z-index:1; }
+.ctitle-g { display:flex; flex-direction:column; gap:1px; }
+.cname { font-family:var(--sans); font-weight:700; font-size:11px; color:var(--text); letter-spacing:.07em; text-transform:uppercase; }
+.csub  { font-family:var(--mono); font-size:9px; color:var(--muted); letter-spacing:.07em; }
+.ccur  { font-family:var(--mono); font-size:22px; font-weight:700; color:#fff; line-height:1; }
+.ccur span { font-size:10px; color:var(--muted); font-weight:400; margin-left:2px; }
+.cwrap { flex:1; position:relative; z-index:1; min-height:0; }
+
+/* ── Right panel ── */
+.rpanel { background:var(--panel); border-left:1px solid var(--edge); display:flex; flex-direction:column; overflow:hidden; }
+.rp-sec { border-bottom:1px solid var(--edge); flex-shrink:0; }
+.rp-hdr { display:flex; align-items:center; justify-content:space-between; padding:11px 16px; border-bottom:1px solid var(--edge); }
+.rp-title { font-family:var(--mono); font-size:9px; color:var(--muted); letter-spacing:.14em; text-transform:uppercase; }
+.rp-cnt { font-family:var(--mono); font-size:9px; background:var(--edge2); color:var(--text); padding:2px 7px; border-radius:20px; }
+.rp-cnt.hot { background:rgba(255,68,68,.2); color:var(--red); }
+.alerts-list { max-height:175px; overflow-y:auto; }
+.alert-item { display:flex; align-items:flex-start; gap:9px; padding:9px 16px; border-bottom:1px solid var(--edge); animation:aslide .25s ease; }
+@keyframes aslide { from{opacity:0;transform:translateY(-4px)} }
+.aicon { width:19px; height:19px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; font-family:var(--mono); font-size:11px; font-weight:700; }
+.aicon.crit { background:rgba(255,68,68,.15); color:var(--red); }
+.aicon.warn { background:rgba(255,171,64,.15); color:var(--amber); }
+.abody { flex:1; min-width:0; }
+.aname { font-family:var(--sans); font-weight:600; font-size:11px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.adesc { font-family:var(--mono); font-size:9px; color:var(--muted); margin-top:2px; }
+.atime { font-family:var(--mono); font-size:9px; color:var(--dim); white-space:nowrap; }
+.no-alert-msg { padding:18px 16px; font-family:var(--mono); font-size:10px; color:var(--green); display:flex; align-items:center; gap:7px; }
+.event-log { flex:1; overflow-y:auto; }
+.eitem { display:flex; align-items:center; gap:8px; padding:7px 16px; border-bottom:1px solid rgba(30,45,53,.6); }
+.eitem:hover { background:rgba(255,255,255,.02); }
+.etime { font-family:var(--mono); font-size:9px; color:var(--dim); white-space:nowrap; flex-shrink:0; }
+.evals { font-family:var(--mono); font-size:10px; color:var(--muted); display:flex; gap:8px; }
+.ev { color:var(--text); }
+::-webkit-scrollbar { width:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--edge2); border-radius:3px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="hbrand">
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M3 11h3l2.5-7 3 14 2.5-7H19"/>
+      <circle cx="11" cy="11" r="9.5" stroke-opacity=".25"/>
+    </svg>
+    <div>
+      <div class="hbrand-name">MEDSENSE</div>
+      <div class="hbrand-sub">Industrial Biomonitor v2.1</div>
+    </div>
+  </div>
+  <div class="hstatus">
+    <div class="hdot"></div>
+    <span class="hstatus-txt">LoRaWAN Live</span>
+  </div>
+  <div class="hmeta">
+    <div class="hmeta-item"><span class="hmeta-lbl">Device</span><span class="hmeta-val">ESP32-A3F1</span></div>
+    <div class="hmeta-item"><span class="hmeta-lbl">Gateway</span><span class="hmeta-val">RAK7244 · MX</span></div>
+    <div class="hmeta-item"><span class="hmeta-lbl">Uptime</span><span class="hmeta-val" id="hdr-uptime">00:00:00</span></div>
+    <div class="hmeta-item"><span class="hmeta-lbl">Packets RX</span><span class="hmeta-val" id="hdr-pkts">0</span></div>
+    <div class="hmeta-item"><span class="hmeta-lbl">SF / BW</span><span class="hmeta-val">SF7 / 125 kHz</span></div>
+  </div>
+  <div class="hactions">
+    <button class="hbtn" onclick="exportCSV()">
+      <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v9M4 7l4 4 4-4M2 13h12"/></svg>
+      Export CSV
+    </button>
+    <button class="hbtn" id="pause-btn" onclick="togglePause()">
+      <svg id="pause-icon" width="11" height="11" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="3" y="2" width="4" height="12" rx="1"/><rect x="9" y="2" width="4" height="12" rx="1"/>
+      </svg>
+      <span id="pause-lbl">Pause</span>
+    </button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-section">
+      <div class="sb-lbl">Vitals</div>
+      <div class="vital" id="vhr"><span class="vital-name">Heart Rate</span><span class="vital-val" id="sv-hr">—</span><span class="vital-unit">bpm</span><div class="vital-bar"><div class="vital-fill" id="sb-hr" style="width:0%"></div></div></div>
+      <div class="vital" id="vspo2"><span class="vital-name">SpO₂</span><span class="vital-val" id="sv-spo2">—</span><span class="vital-unit">%</span><div class="vital-bar"><div class="vital-fill" id="sb-spo2" style="width:0%"></div></div></div>
+      <div class="vital" id="vtemp"><span class="vital-name">Temperature</span><span class="vital-val" id="sv-temp">—</span><span class="vital-unit">°C</span><div class="vital-bar"><div class="vital-fill" id="sb-temp" style="width:0%"></div></div></div>
+    </div>
+    <div class="sb-section">
+      <div class="sb-lbl">LoRa Signal</div>
+      <div class="rssi-row">
+        <div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:1px">RSSI</div>
+          <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:#fff" id="sv-rssi">—</div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted)">dBm</div>
+        </div>
+        <div class="signal-bars" id="sbars">
+          <div class="sbar"></div><div class="sbar"></div><div class="sbar"></div><div class="sbar"></div>
+        </div>
+      </div>
+    </div>
+    <div class="sb-section" style="border-bottom:none;flex:1">
+      <div class="sb-lbl">Status Flags</div>
+      <div class="flags" id="flags">
+        <div class="flag ok" data-flag="LEAD"><div class="fdot"></div><span>ECG leads OK</span></div>
+        <div class="flag ok" data-flag="HR"><div class="fdot"></div><span>HR in range</span></div>
+        <div class="flag ok" data-flag="SPO2"><div class="fdot"></div><span>SpO2 normal</span></div>
+        <div class="flag ok" data-flag="TEMP"><div class="fdot"></div><span>Temp normal</span></div>
+        <div class="flag ok" data-flag="ZSCORE"><div class="fdot"></div><span>No outliers</span></div>
+        <div class="flag ok" data-flag="TREND"><div class="fdot"></div><span>Trend stable</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="ticker">
+      <div class="ticker-lbl">// DATA STREAM</div>
+      <div class="ticker-scroll">
+        <div class="ticker-inner" id="ticker">
+          <div class="tki"><span class="tkk">HR</span><span class="tkv" id="tk-hr">—</span></div>
+          <div class="tki"><span class="tkk">SPO2</span><span class="tkv" id="tk-spo2">—</span></div>
+          <div class="tki"><span class="tkk">TEMP</span><span class="tkv" id="tk-temp">—</span></div>
+          <div class="tki"><span class="tkk">RSSI</span><span class="tkv" id="tk-rssi">—</span></div>
+          <div class="tki"><span class="tkk">PROTOCOL</span><span class="tkv">LoRaWAN 1.0.3</span></div>
+          <div class="tki"><span class="tkk">FREQ</span><span class="tkv">915.0 MHz</span></div>
+          <div class="tki"><span class="tkk">SF</span><span class="tkv">SF7 CR4/5</span></div>
+          <div class="tki"><span class="tkk">TX PWR</span><span class="tkv">14 dBm</span></div>
+          <div class="tki"><span class="tkk">HR</span><span class="tkv" id="tk-hr2">—</span></div>
+          <div class="tki"><span class="tkk">SPO2</span><span class="tkv">—</span></div>
+          <div class="tki"><span class="tkk">TEMP</span><span class="tkv">—</span></div>
+          <div class="tki"><span class="tkk">RSSI</span><span class="tkv">—</span></div>
+          <div class="tki"><span class="tkk">PROTOCOL</span><span class="tkv">LoRaWAN 1.0.3</span></div>
+          <div class="tki"><span class="tkk">FREQ</span><span class="tkv">915.0 MHz</span></div>
+          <div class="tki"><span class="tkk">SF</span><span class="tkv">SF7 CR4/5</span></div>
+          <div class="tki"><span class="tkk">TX PWR</span><span class="tkv">14 dBm</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="charts-grid">
+      <div class="cpanel ecg">
+        <div class="chdr">
+          <div class="ctitle-g"><span class="cname">ECG Waveform</span><span class="csub">Pan-Tompkins · 500 Hz · BP 0.5–40 Hz · Notch 60 Hz</span></div>
+          <div class="ccur" id="cv-hr">— <span>bpm</span></div>
+        </div>
+        <div class="cwrap"><canvas id="chart-ecg"></canvas></div>
+      </div>
+      <div class="cpanel">
+        <div class="chdr">
+          <div class="ctitle-g"><span class="cname">SpO₂</span><span class="csub">MAX30102 · Optical pulse oximetry</span></div>
+          <div class="ccur" id="cv-spo2">— <span>%</span></div>
+        </div>
+        <div class="cwrap"><canvas id="chart-spo2"></canvas></div>
+      </div>
+      <div class="cpanel">
+        <div class="chdr">
+          <div class="ctitle-g"><span class="cname">Temperature</span><span class="csub">MLX90614 · IR contactless · °C</span></div>
+          <div class="ccur" id="cv-temp">— <span>°C</span></div>
+        </div>
+        <div class="cwrap"><canvas id="chart-temp"></canvas></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="rpanel">
+    <div class="rp-sec">
+      <div class="rp-hdr"><span class="rp-title">Active Alerts</span><span class="rp-cnt" id="acnt">0</span></div>
+      <div class="alerts-list" id="alist">
+        <div class="no-alert-msg">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 4L6.5 11 3 7.5"/></svg>
+          All parameters nominal
+        </div>
+      </div>
+    </div>
+    <div class="rp-sec" style="border-bottom:none;flex:1;display:flex;flex-direction:column;overflow:hidden">
+      <div class="rp-hdr" style="flex-shrink:0"><span class="rp-title">Event Log</span><span class="rp-cnt" id="lcnt">0</span></div>
+      <div class="event-log" id="elog"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+Chart.defaults.color='#5a7a8a';
+Chart.defaults.font.family="'Space Mono',monospace";
+Chart.defaults.font.size=10;
+
+const MAX=80, LOGMAX=80;
+const logData=[], paused_state={v:false};
+let pktCnt=0, startTs=Date.now();
+
+// ECG waveform generator
+function ecgSeg(hr){
+  const rr=Math.round(60/hr*500);
+  const seg=new Array(rr).fill(0);
+  const G=(i,c,w,a)=>a*Math.exp(-.5*((i-c)/w)**2);
+  const p=Math.round(rr*.15),qrs=Math.round(rr*.32),t=Math.round(rr*.52);
+  const pw=Math.round(rr*.09),tw=Math.round(rr*.13);
+  for(let i=0;i<rr;i++){
+    seg[i]=G(i,p,pw,.12)+G(i,qrs-3,3,-.08)+G(i,qrs,2,1)+G(i,qrs+3,3,-.18)+G(i,t,tw,.24)+(Math.random()-.5)*.015;
+  }
+  return seg;
+}
+let ecgBuf=[];
+function fillECG(hr){ while(ecgBuf.length<600) ecgBuf.push(...ecgSeg(hr||72)); }
+fillECG(72);
+
+function mkChart(id,color,yMin,yMax,fill,tension){
+  const ctx=document.getElementById(id).getContext('2d');
+  const bg=fill?(ctx2=>{const g=ctx2.chart.ctx.createLinearGradient(0,0,0,ctx2.chart.height);g.addColorStop(0,color+'44');g.addColorStop(1,color+'00');return g;}):'transparent';
+  return new Chart(ctx,{
+    type:'line',
+    data:{labels:new Array(MAX).fill(''),datasets:[{data:new Array(MAX).fill(null),borderColor:color,borderWidth:1.5,pointRadius:0,tension:tension??0.35,fill:!!fill,backgroundColor:bg}]},
+    options:{animation:false,responsive:true,maintainAspectRatio:false,
+      scales:{x:{display:false},y:{min:yMin,max:yMax,grid:{color:'rgba(30,45,53,.8)',lineWidth:1},ticks:{maxTicksLimit:4,color:'#2a4050'},border:{display:false}}},
+      plugins:{legend:{display:false},tooltip:{enabled:false}}}
+  });
+}
+
+const charts={
+  ecg: mkChart('chart-ecg','#00d4ff',-0.4,1.2,false,0),
+  spo2:mkChart('chart-spo2','#00e676',88,101,true,0.4),
+  temp:mkChart('chart-temp','#ffab40',35.5,39,true,0.4),
+};
+
+function push(c,v){
+  c.data.labels.push(''); c.data.datasets[0].data.push(v);
+  if(c.data.labels.length>MAX){c.data.labels.shift();c.data.datasets[0].data.shift();}
+  c.update('none');
+}
+
+const scenario=[
+  ...Array(10).fill(null).map(()=>({hr:72,spo2:98.4,temp:36.80,rssi:-87,alerts:[]})),
+  {hr:88,spo2:98.0,temp:36.82,rssi:-88,alerts:[]},
+  {hr:115,spo2:97.5,temp:36.84,rssi:-89,alerts:['HR_ZSCORE']},
+  {hr:142,spo2:97.1,temp:36.86,rssi:-89,alerts:['HR_ZSCORE','THRESHOLD_HR']},
+  {hr:158,spo2:96.8,temp:36.88,rssi:-90,alerts:['THRESHOLD_HR']},
+  {hr:144,spo2:97.2,temp:36.87,rssi:-89,alerts:['THRESHOLD_HR']},
+  {hr:126,spo2:97.6,temp:36.85,rssi:-88,alerts:['HR_ZSCORE']},
+  {hr:104,spo2:97.9,temp:36.83,rssi:-87,alerts:[]},
+  {hr:88,spo2:98.1,temp:36.81,rssi:-87,alerts:[]},
+  ...Array(5).fill(null).map(()=>({hr:74,spo2:98.3,temp:36.80,rssi:-86,alerts:[]})),
+  {hr:73,spo2:95.8,temp:36.81,rssi:-87,alerts:['TREND_SPO2_DECLINING']},
+  {hr:75,spo2:93.2,temp:36.82,rssi:-87,alerts:['THRESHOLD_SPO2_LOW','TREND_SPO2_DECLINING']},
+  {hr:76,spo2:91.0,temp:36.80,rssi:-88,alerts:['THRESHOLD_SPO2_LOW']},
+  {hr:74,spo2:93.5,temp:36.79,rssi:-87,alerts:['THRESHOLD_SPO2_LOW']},
+  {hr:73,spo2:96.2,temp:36.78,rssi:-86,alerts:[]},
+  ...Array(8).fill(null).map(()=>({hr:72,spo2:98.4,temp:36.80,rssi:-87,alerts:[]})),
+];
+
+const AMETA={
+  THRESHOLD_HR:       {label:'Heart Rate Critical',  desc:'Outside 40–180 bpm range',   sev:'crit'},
+  HR_ZSCORE:          {label:'HR Outlier',            desc:'Z-score > 3.0 rolling window',sev:'warn'},
+  THRESHOLD_SPO2_LOW: {label:'SpO₂ Below Limit',     desc:'Saturation < 94% — monitor', sev:'crit'},
+  TREND_SPO2_DECLINING:{label:'SpO₂ Declining',      desc:'Drop > 5% over 2-min window', sev:'warn'},
+};
+
+const FMAP={
+  LEAD:{ok:'ECG leads OK',alert:'ECG Lead Off'},
+  HR:  {ok:'HR in range', alert:'HR out of range'},
+  SPO2:{ok:'SpO2 normal', alert:'SpO2 low'},
+  TEMP:{ok:'Temp normal', alert:'Fever detected'},
+  ZSCORE:{ok:'No outliers',alert:'Statistical outlier'},
+  TREND:{ok:'Trend stable',alert:'Adverse trend'},
+};
+
+let step=0;
+
+function tick(){
+  if(paused_state.v) return;
+  const s=scenario[step%scenario.length]; step++; pktCnt++;
+
+  // Sidebar
+  document.getElementById('sv-hr').textContent=s.hr;
+  document.getElementById('sv-spo2').textContent=s.spo2.toFixed(1);
+  document.getElementById('sv-temp').textContent=s.temp.toFixed(2);
+  document.getElementById('sv-rssi').textContent=s.rssi;
+  document.getElementById('sb-hr').style.width=Math.min(s.hr/200*100,100)+'%';
+  document.getElementById('sb-spo2').style.width=Math.max((s.spo2-80)/20*100,0)+'%';
+  document.getElementById('sb-temp').style.width=Math.min((s.temp-35)/5*100,100)+'%';
+
+  const hrA=s.alerts.some(a=>a.includes('HR')), spo2A=s.alerts.some(a=>a.includes('SPO2')), tempA=s.alerts.some(a=>a.includes('TEMP'));
+  document.getElementById('vhr').className='vital'+(hrA?' alert':'');
+  document.getElementById('vspo2').className='vital'+(spo2A?' alert':'');
+  document.getElementById('vtemp').className='vital'+(tempA?' warn':'');
+
+  // Signal bars
+  const rssiPct=Math.min(Math.max((s.rssi+120)/70,0),1);
+  const active=Math.ceil(rssiPct*4);
+  document.querySelectorAll('.sbar').forEach((b,i)=>b.classList.toggle('on',i<active));
+
+  // Flags
+  document.querySelectorAll('[data-flag]').forEach(el=>{
+    const k=el.dataset.flag;
+    const isA=s.alerts.some(a=>a.includes(k));
+    el.className='flag '+(isA?'alert':'ok');
+    el.querySelector('span').textContent=isA?FMAP[k].alert:FMAP[k].ok;
+  });
+
+  // Header
+  document.getElementById('hdr-pkts').textContent=pktCnt;
+  const e=Math.floor((Date.now()-startTs)/1000);
+  document.getElementById('hdr-uptime').textContent=
+    String(Math.floor(e/3600)).padStart(2,'0')+':'+String(Math.floor((e%3600)/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0');
+
+  // Ticker
+  document.getElementById('tk-hr').textContent=s.hr+' bpm';
+  document.getElementById('tk-hr2').textContent=s.hr+' bpm';
+  document.getElementById('tk-spo2').textContent=s.spo2.toFixed(1)+'%';
+  document.getElementById('tk-temp').textContent=s.temp.toFixed(2)+'°C';
+  document.getElementById('tk-rssi').textContent=s.rssi+' dBm';
+
+  // Chart readouts
+  document.getElementById('cv-hr').innerHTML=s.hr+' <span>bpm</span>';
+  document.getElementById('cv-spo2').innerHTML=s.spo2.toFixed(1)+' <span>%</span>';
+  document.getElementById('cv-temp').innerHTML=s.temp.toFixed(2)+' <span>°C</span>';
+
+  // ECG
+  fillECG(s.hr);
+  const stride=Math.round(500/10);
+  for(let i=0;i<stride;i++) push(charts.ecg, ecgBuf.shift()??0);
+  push(charts.spo2,s.spo2);
+  push(charts.temp,s.temp);
+
+  // Alerts
+  const alist=document.getElementById('alist'), acnt=document.getElementById('acnt');
+  if(s.alerts.length===0){
+    alist.innerHTML='<div class="no-alert-msg"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 4L6.5 11 3 7.5"/></svg>All parameters nominal</div>';
+    acnt.textContent='0'; acnt.className='rp-cnt';
+  } else {
+    alist.innerHTML=s.alerts.map(a=>{
+      const m=AMETA[a]??{label:a,desc:'',sev:'warn'};
+      return `<div class="alert-item"><div class="aicon ${m.sev}">${m.sev==='crit'?'!':'~'}</div><div class="abody"><div class="aname">${m.label}</div><div class="adesc">${m.desc}</div></div><div class="atime">${new Date().toTimeString().slice(0,8)}</div></div>`;
+    }).join('');
+    acnt.textContent=s.alerts.length; acnt.className='rp-cnt hot';
+  }
+
+  // Event log
+  const now=new Date().toTimeString().slice(0,8);
+  logData.unshift({...s,time:now});
+  if(logData.length>LOGMAX) logData.pop();
+  const elog=document.getElementById('elog');
+  const li=document.createElement('div'); li.className='eitem';
+  li.innerHTML=`<span class="etime">${now}</span><span class="evals"><span>HR=<span class="ev">${s.hr}</span></span><span>SpO2=<span class="ev">${s.spo2.toFixed(1)}%</span></span><span>T=<span class="ev">${s.temp.toFixed(2)}</span></span></span>`;
+  elog.prepend(li);
+  while(elog.children.length>LOGMAX) elog.lastChild.remove();
+  document.getElementById('lcnt').textContent=Math.min(pktCnt,LOGMAX);
+}
+
+function togglePause(){
+  paused_state.v=!paused_state.v;
+  document.getElementById('pause-lbl').textContent=paused_state.v?'Resume':'Pause';
+}
+function exportCSV(){
+  const h='time,heart_rate_bpm,spo2_pct,temp_c,rssi_dbm,alerts\n';
+  const r=logData.map(d=>[d.time,d.hr,d.spo2,d.temp,d.rssi,(d.alerts||[]).join('|')].join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([h+r],{type:'text/csv'}));
+  a.download=`medsense_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+window.tick=tick;
+window.scenarioLength=scenario.length;
+setInterval(tick,100);
+tick();
+</script>
+</body>
+</html>
